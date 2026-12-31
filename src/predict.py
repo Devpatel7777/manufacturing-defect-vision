@@ -7,7 +7,7 @@ import onnxruntime as ort
 import torch
 from PIL import Image
 
-from src.dataset import IMG_H, IMG_W, SAMPLES_DIR, preprocess_pil
+from src.dataset import IMG_SIZE, SAMPLES_DIR, letterbox_square, preprocess_pil
 from src.gradcam import GradCAM, render_visuals
 from src.models import build_model
 
@@ -25,7 +25,7 @@ def load_bundle() -> tuple[dict, dict, list[dict]]:
     onnx_path = ARTIFACTS_DIR / "defect_model.onnx"
     sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
 
-    dummy = torch.zeros(1, 3, IMG_H, IMG_W, dtype=torch.float32)
+    dummy = torch.zeros(1, 3, IMG_SIZE, IMG_SIZE, dtype=torch.float32)
     with torch.no_grad():
         _ = model(dummy)
     sess.run(None, {"image": dummy.numpy()})
@@ -43,34 +43,46 @@ def load_bundle() -> tuple[dict, dict, list[dict]]:
         "reinspect_threshold": float(ckpt["reinspect_threshold"]),
         "onnx_mb": round(onnx_path.stat().st_size / (1024 * 1024), 2),
         "ood_embs": ood_data["embeddings"].astype(np.float32) if ood_data is not None else None,
-        "ood_sim_threshold": float(ood_data["sim_threshold"][0]) if ood_data is not None else 0.845,
-        "ood_sat_threshold": float(ood_data["sat_threshold"][0]) if ood_data is not None else 35.0,
+        "ood_sim_threshold": float(ood_data["sim_threshold"][0]) if ood_data is not None else 0.864,
+        "ood_sat_threshold": float(ood_data["sat_threshold"][0]) if ood_data is not None else 38.0,
+        "ood_white_threshold": float(ood_data["white_threshold"][0]) if ood_data is not None and "white_threshold" in ood_data else 0.45,
     }
     return bundle, metrics, manifest
 
 
 def check_in_domain(pil_img: Image.Image, tensor: torch.Tensor, bundle: dict) -> dict:
-    """Detect non-commutator uploads via kNN ResNet18 cosine similarity and HSV color saturation."""
+    """Detect non-metal or synthetic document/UI uploads via kNN ResNet18 similarity, color saturation, and bright-bg ratio."""
     sat_mean = float(np.array(pil_img.convert("HSV"))[..., 1].mean())
+    white_ratio = float((np.array(pil_img.convert("L")) >= 238).mean())
+    white_limit = bundle.get("ood_white_threshold", 0.45)
+
     if bundle.get("ood_embs") is None:
         return {
-            "in_domain": sat_mean <= bundle["ood_sat_threshold"],
+            "in_domain": (sat_mean <= bundle["ood_sat_threshold"]) and (white_ratio <= white_limit),
             "ood_similarity": 1.0,
             "ood_sim_threshold": bundle["ood_sim_threshold"],
             "saturation_mean": round(sat_mean, 1),
             "ood_sat_threshold": bundle["ood_sat_threshold"],
+            "white_bg_ratio": round(white_ratio, 4),
+            "ood_white_threshold": white_limit,
         }
 
     emb = bundle["model"].encode(tensor)[0].numpy()
     sims = bundle["ood_embs"] @ emb
     knn_sim = float(np.sort(sims)[-3:].mean())
-    in_domain = (knn_sim >= bundle["ood_sim_threshold"]) and (sat_mean <= bundle["ood_sat_threshold"])
+    in_domain = (
+        (knn_sim >= bundle["ood_sim_threshold"])
+        and (sat_mean <= bundle["ood_sat_threshold"])
+        and (white_ratio <= white_limit)
+    )
     return {
         "in_domain": in_domain,
         "ood_similarity": round(knn_sim, 4),
         "ood_sim_threshold": bundle["ood_sim_threshold"],
         "saturation_mean": round(sat_mean, 1),
         "ood_sat_threshold": bundle["ood_sat_threshold"],
+        "white_bg_ratio": round(white_ratio, 4),
+        "ood_white_threshold": white_limit,
     }
 
 
@@ -96,17 +108,19 @@ def _build_signals(
             reasons.append(f"feature similarity {ood['ood_similarity']:.3f} < {ood['ood_sim_threshold']:.3f} cutoff")
         if ood["saturation_mean"] > ood["ood_sat_threshold"]:
             reasons.append(f"color saturation {ood['saturation_mean']:.1f} > {ood['ood_sat_threshold']:.1f} monochrome cutoff")
+        if ood.get("white_bg_ratio", 0.0) > ood.get("ood_white_threshold", 0.45):
+            reasons.append(f"bright UI/document background {ood['white_bg_ratio']:.2f} > {ood['ood_white_threshold']:.2f}")
         reason_str = " and ".join(reasons) or "distribution mismatch"
         return [
             f"Out-of-Domain Guardrail triggered ({reason_str}).",
-            "Expected a brushed-metal commutator surface strip (KolektorSDD domain); raw classifier output withheld from triage.",
+            "Expected an industrial metal surface capture (Casting, Magnetic-Tile, or Commutator domain); raw classifier output withheld from triage.",
         ]
 
     signals = []
     pct = round(prob * 100.0, 1)
     if decision == "REJECT":
         signals.append(
-            f"Defect score {pct}% exceeds calibrated QA reject cutoff ({reject_thr * 100:.1f}%) — quarantine commutator part."
+            f"Defect score {pct}% exceeds calibrated QA reject cutoff ({reject_thr * 100:.1f}%) — quarantine metal part."
         )
         signals.append(
             f"Grad-CAM peak activation focused in {_zone_label(hotspot['peak_norm'])} zone "

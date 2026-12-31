@@ -7,6 +7,8 @@ import torch
 import torch.nn as nn
 from PIL import Image
 
+from src.dataset import IMG_SIZE, letterbox_square
+
 
 class GradCAM:
     """Computes normalized spatial Grad-CAM saliency maps wrt the defect logit."""
@@ -56,12 +58,11 @@ class GradCAM:
 
 
 def evaluate_pointing_game(cam_01: np.ndarray, mask_bool: np.ndarray, tolerance_px: int = 16) -> dict:
-    """Measure whether peak Grad-CAM hotspot hits the ground-truth defect mask."""
+    """Measure whether peak Grad-CAM hotspot hits the letterboxed ground-truth defect mask."""
+    from src.dataset import letterbox_mask
+
     h, w = cam_01.shape
-    if mask_bool.shape != (h, w):
-        mask_u8 = cv2.resize(mask_bool.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
-    else:
-        mask_u8 = mask_bool
+    mask_u8 = letterbox_mask(mask_bool, size=w) if mask_bool.shape != (h, w) else mask_bool
 
     py, px = np.unravel_index(np.argmax(cam_01), cam_01.shape)
     exact_hit = bool(mask_u8[py, px])
@@ -111,11 +112,11 @@ def render_visuals(
     pil_img: Image.Image,
     cam_01: np.ndarray,
     decision: str,
-    target_size: tuple[int, int] = (224, 512),
+    target_size: tuple[int, int] = (IMG_SIZE, IMG_SIZE),
 ) -> tuple[str, str, dict]:
-    """Return (original_b64, gradcam_overlay_b64, hotspot_dict) sized cleanly for UI."""
+    """Return (original_b64, gradcam_overlay_b64, hotspot_dict) preserving true aspect via letterbox."""
     w, h = target_size
-    resized = pil_img.convert("RGB").resize((w, h), Image.BILINEAR)
+    resized = letterbox_square(pil_img, size=w)
     rgb = np.array(resized)
 
     if cam_01.shape != (h, w):
