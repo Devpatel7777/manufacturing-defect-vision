@@ -1,0 +1,109 @@
+{
+  "dataset": "KolektorSDD (ViCoS Lab, 50 Electrical Commutators, 399 Surfaces)",
+  "split_policy": "Commutator-ID Grouped 60/20/20 (Zero part or camera-angle leakage)",
+  "image_input_shape": [
+    512,
+    224
+  ],
+  "counts": {
+    "total": 399,
+    "total_defects": 52,
+    "train": 239,
+    "train_defects": 30,
+    "val": 80,
+    "val_defects": 12,
+    "test": 80,
+    "test_defects": 10
+  },
+  "selected_model": "ResNet18",
+  "selected_threshold": 0.511,
+  "reinspect_threshold": 0.331,
+  "runtime_benchmark": {
+    "onnx_model_mb": 42.63,
+    "max_prob_parity_diff": 5e-06,
+    "mean_prob_parity_diff": 0.0,
+    "pytorch_median_ms": 64.35,
+    "onnx_median_ms": 25.56,
+    "onnx_speedup_x": 2.52,
+    "gradcam_eval": {
+      "defective_test_cases": 10,
+      "exact_pointing_game_pct": 40.0,
+      "tolerance_16px_pointing_game_pct": 100.0,
+      "mean_region_iou": 0.4576
+    }
+  },
+  "results": [
+    {
+      "model": "ResNet18",
+      "val_pr_auc": 1.0,
+      "val_roc_auc": 1.0,
+      "val_loss": 0.1497,
+      "best_epoch": 6,
+      "tuned_threshold": 0.511,
+      "train_seconds": 305.4,
+      "params": 11177537,
+      "roc_auc": 0.9929,
+      "pr_auc": 0.9667,
+      "threshold": 0.511,
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.9474,
+      "f2": 0.9184,
+      "false_negative_rate": 0.1,
+      "confusion_matrix": {
+        "tn": 70,
+        "fp": 0,
+        "fn": 1,
+        "tp": 9
+      }
+    },
+    {
+      "model": "ScratchCNN",
+      "val_pr_auc": 1.0,
+      "val_roc_auc": 1.0,
+      "val_loss": 0.4107,
+      "best_epoch": 4,
+      "tuned_threshold": 0.417,
+      "train_seconds": 141.9,
+      "params": 219841,
+      "roc_auc": 0.9729,
+      "pr_auc": 0.8943,
+      "threshold": 0.417,
+      "precision": 0.6667,
+      "recall": 0.8,
+      "f1": 0.7273,
+      "f2": 0.7692,
+      "false_negative_rate": 0.2,
+      "confusion_matrix": {
+        "tn": 66,
+        "fp": 4,
+        "fn": 2,
+        "tp": 8
+      }
+    },
+    {
+      "model": "MobileNetV3-Small",
+      "val_pr_auc": 0.8516,
+      "val_roc_auc": 0.8787,
+      "val_loss": 0.9449,
+      "best_epoch": 4,
+      "tuned_threshold": 0.61,
+      "train_seconds": 117.1,
+      "params": 928161,
+      "roc_auc": 0.8557,
+      "pr_auc": 0.7299,
+      "threshold": 0.61,
+      "precision": 0.6,
+      "recall": 0.6,
+      "f1": 0.6,
+      "f2": 0.6,
+      "false_negative_rate": 0.4,
+      "confusion_matrix": {
+        "tn": 66,
+        "fp": 4,
+        "fn": 4,
+        "tp": 6
+      }
+    }
+  ]
+}

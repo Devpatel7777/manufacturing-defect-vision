@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manufacturing Defect Inspection Console</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f7f9fc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-soft: #eff6ff;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+      --ok-bd: #a7f3d0;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-bd: #fde68a;
+      --bad: #b91c1c;
+      --bad-bg: #fef2f2;
+      --bad-bd: #fecaca;
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.03);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; max-width: 100%; overflow-x: clip;
+      background: var(--bg); color: var(--ink);
+      font: 15px/1.55 "Plus Jakarta Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+    button, input, select { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .topbar__in {
+      max-width: 1180px; margin: 0 auto; padding: .75rem 1rem;
+      display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+    .brand__logo {
+      width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+      background: var(--ink); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .brand__title { margin: 0; font-size: 1.02rem; font-weight: 700; letter-spacing: -.018em; line-height: 1.2; }
+    .brand__sub { margin: .08rem 0 0; font-size: .78rem; color: var(--subtle); }
+    .top-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: .4rem; min-height: 36px;
+      padding: .35rem .78rem; border-radius: 999px; background: var(--surface-2);
+      border: 1px solid var(--border); font-size: .76rem; font-weight: 600; color: var(--muted);
+    }
+    .status-pill i { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); display: inline-block; }
+    .doc-link {
+      display: inline-flex; align-items: center; gap: .35rem; min-height: 36px;
+      padding: .35rem .85rem; border-radius: 8px; text-decoration: none;
+      background: var(--surface); border: 1px solid var(--border-strong); color: var(--ink);
+      font-size: .78rem; font-weight: 600; white-space: nowrap; transition: background .15s, border-color .15s;
+    }
+    .doc-link:hover { background: var(--surface-2); border-color: var(--ink); }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 1.2rem 1rem 3.5rem; }
+
+    /* KPI Strip */
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: .75rem; margin-bottom: 1.1rem;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: .85rem 1rem; box-shadow: var(--shadow); min-width: 0;
+    }
+    .kpi span {
+      display: block; font-size: .72rem; font-weight: 600; color: var(--subtle);
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .kpi strong {
+      display: block; margin-top: .22rem; font-size: 1.14rem; font-weight: 700;
+      color: var(--ink); letter-spacing: -.015em; overflow-wrap: anywhere;
+    }
+    .kpi.hi strong { color: var(--brand); }
+    .kpi small { display: block; margin-top: .16rem; font-size: .75rem; color: var(--subtle); }
+
+    /* Segmented Navigation Tabs */
+    .nav-tabs {
+      display: inline-flex; flex-wrap: wrap; gap: .32rem; padding: .3rem;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 1.1rem; max-width: 100%;
+    }
+    .tab-btn {
+      display: inline-flex; align-items: center; gap: .42rem;
+      min-height: 40px; padding: .42rem .92rem; border-radius: 7px; border: 0; cursor: pointer;
+      background: transparent; color: var(--muted); font-size: .84rem; font-weight: 600;
+      transition: background .16s, color .16s, box-shadow .16s;
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(15, 23, 42, .08); }
+    .panel-view[hidden] { display: none; }
+
+    /* Main Split & Cards */
+    .grid {
+      display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem;
+    }
+    @media (min-width: 900px) {
+      .grid { grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); align-items: start; }
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 1.15rem; box-shadow: var(--shadow); min-width: 0;
+    }
+    .card__head { margin-bottom: .9rem; }
+    .card__head h2 { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--ink); }
+    .card__sub { margin: .18rem 0 0; font-size: .82rem; color: var(--subtle); }
+
+    /* Sample Selector Grid */
+    .sample-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: .48rem; margin-bottom: .95rem;
+    }
+    .sc-btn {
+      text-align: left; padding: .58rem .7rem; border-radius: 9px; cursor: pointer; min-height: 44px;
+      background: var(--bg); border: 1px solid var(--border); color: var(--ink);
+      transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+    .sc-btn:hover { border-color: var(--border-strong); background: var(--surface); }
+    .sc-btn.on { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--brand); }
+    .sc-btn__top { display: flex; align-items: center; justify-content: space-between; gap: .35rem; }
+    .sc-btn strong { font-size: .78rem; font-weight: 700; font-family: "IBM Plex Mono", ui-monospace, monospace; }
+    .sc-btn.on strong { color: var(--brand); }
+    .sc-btn span { display: block; margin-top: .16rem; font-size: .72rem; color: var(--subtle); }
+    .gt-tag {
+      display: inline-block; padding: .12rem .42rem; border-radius: 999px;
+      font: 700 .65rem/1 "IBM Plex Mono", ui-monospace, monospace;
+    }
+    .gt-tag.def { background: var(--bad-bg); color: var(--bad); }
+    .gt-tag.ok { background: var(--ok-bg); color: var(--ok); }
+
+    /* Upload & Threshold Controls */
+    .upload-box {
+      padding: .8rem .9rem; border-radius: 10px; border: 1px dashed var(--border-strong);
+      background: var(--bg); margin-bottom: .9rem; display: flex; flex-direction: column; gap: .6rem;
+    }
+    .upload-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+    .upload-box input[type="file"] { font-size: .8rem; max-width: 100%; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: .38rem;
+      min-height: 40px; padding: .45rem .95rem; border-radius: 8px; cursor: pointer;
+      border: 1px solid var(--ink); background: var(--ink); color: #fff;
+      font-size: .8rem; font-weight: 600; transition: background .15s, border-color .15s;
+    }
+    .btn:hover { background: var(--brand); border-color: var(--brand); }
+    .btn:disabled { opacity: .65; cursor: progress; }
+    .btn-ghost {
+      background: var(--surface); color: var(--ink); border-color: var(--border-strong);
+    }
+    .btn-ghost:hover { background: var(--surface-2); border-color: var(--ink); }
+
+    .thresh-box {
+      padding: .75rem .85rem; border-radius: 9px; background: var(--bg); border: 1px solid var(--border);
+    }
+    .thresh-top { display: flex; justify-content: space-between; align-items: baseline; font-size: .8rem; font-weight: 600; }
+    .thresh-top b { color: var(--brand); font-family: "IBM Plex Mono", ui-monospace, monospace; }
+    .thresh-box input[type="range"] { width: 100%; margin: .35rem 0 0; accent-color: var(--brand); cursor: pointer; }
+    .thresh-help { margin: .25rem 0 0; font-size: .74rem; color: var(--subtle); }
+
+    /* Verdict Banner */
+    .verdict {
+      display: flex; align-items: center; justify-content: space-between; gap: .85rem; flex-wrap: wrap;
+      padding: .85rem 1rem; border-radius: 10px; border: 1px solid var(--border); margin-bottom: .9rem;
+    }
+    @media (min-width: 520px) { .verdict { flex-wrap: nowrap; } }
+    .verdict.PASS { background: var(--ok-bg); border-color: var(--ok-bd); }
+    .verdict.REINSPECT { background: var(--warn-bg); border-color: var(--warn-bd); }
+    .verdict.REJECT { background: var(--bad-bg); border-color: var(--bad-bd); }
+    .verdict__tag { font-size: .96rem; font-weight: 700; }
+    .verdict.PASS .verdict__tag { color: var(--ok); }
+    .verdict.REINSPECT .verdict__tag { color: var(--warn); }
+    .verdict.REJECT .verdict__tag { color: var(--bad); }
+    .verdict__desc { margin: .18rem 0 0; font-size: .8rem; color: var(--muted); }
+    .verdict__score { text-align: right; margin-left: auto; }
+    .verdict__pct { font: 700 1.45rem/1 "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); }
+    .verdict__meta { display: block; margin-top: .2rem; font: 500 .71rem/1 "IBM Plex Mono", ui-monospace, monospace; color: var(--subtle); }
+
+    /* Side-by-Side Vision Pair */
+    .vision-pair {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: .9rem;
+    }
+    .vision-pane {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: .55rem; text-align: center; min-width: 0;
+    }
+    .vision-pane__lbl {
+      display: flex; justify-content: space-between; align-items: center; gap: .3rem;
+      margin-bottom: .4rem; font-size: .72rem; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .vision-frame {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; padding: .45rem;
+      display: flex; align-items: center; justify-content: center;
+      height: 292px; overflow: hidden;
+    }
+    .vision-frame img {
+      max-height: 100%; max-width: 100%; width: auto; height: auto; object-fit: contain;
+      border-radius: 4px; box-shadow: 0 2px 8px rgba(15, 23, 42, .12);
+    }
+
+    /* Signals & Raw JSON */
+    .section-lbl {
+      display: block; margin-bottom: .4rem; font-size: .73rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .05em; color: var(--subtle);
+    }
+    .drivers { display: grid; gap: .42rem; margin: 0 0 .85rem; padding: 0; list-style: none; }
+    .drivers li {
+      display: flex; align-items: flex-start; gap: .45rem;
+      padding: .52rem .72rem; border-radius: 8px; font-size: .81rem; color: var(--ink);
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .drivers li svg { flex-shrink: 0; margin-top: 2px; color: var(--brand); }
+
+    details { border-top: 1px solid var(--border); padding-top: .7rem; margin-top: .45rem; }
+    summary { cursor: pointer; font: 600 .77rem/1.4 "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); }
+    summary:hover { color: var(--ink); }
+    pre {
+      margin: .55rem 0 0; padding: .78rem; border-radius: 8px;
+      background: #0f172a; color: #e2e8f0; border: 1px solid var(--border);
+      font: .74rem/1.5 "IBM Plex Mono", ui-monospace, monospace;
+      overflow-x: auto; max-width: 100%;
+    }
+
+    /* Batch Table */
+    .batch-head {
+      display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap;
+      margin-bottom: .85rem;
+    }
+    .batch-stats { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: .8rem; }
+    .stat-chip {
+      display: inline-flex; align-items: center; gap: .35rem;
+      padding: .3rem .68rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; min-width: 600px; }
+    th, td { padding: .62rem .78rem; text-align: left; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: 0; }
+    th {
+      background: var(--bg); font: 600 .71rem/1.2 "IBM Plex Mono", ui-monospace, monospace;
+      text-transform: uppercase; letter-spacing: .04em; color: var(--subtle);
+    }
+    tbody tr:hover { background: #fafcff; }
+    .pill {
+      display: inline-block; padding: .22rem .58rem; border-radius: 999px;
+      font: 700 .7rem/1 "IBM Plex Mono", ui-monospace, monospace;
+    }
+    .pill.PASS { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-bd); }
+    .pill.REINSPECT { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-bd); }
+    .pill.REJECT { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-bd); }
+    .inspect-link {
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--brand);
+      border-radius: 6px; padding: .28rem .58rem; font-size: .74rem; font-weight: 600; cursor: pointer;
+    }
+    .inspect-link:hover { background: var(--brand-soft); border-color: var(--brand); }
+
+    /* Charts & Benchmark Grids */
+    .bars { display: grid; gap: .75rem; margin-top: .4rem; }
+    .bar-row { display: grid; gap: .26rem; }
+    .bar-row__top { display: flex; justify-content: space-between; font-size: .81rem; gap: .5rem; }
+    .bar-row__top span { font-weight: 600; color: var(--ink); }
+    .bar-row__top b { color: var(--brand); font-family: "IBM Plex Mono", ui-monospace, monospace; }
+    .track { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+    .track i { display: block; height: 100%; background: var(--brand); border-radius: 99px; }
+    .track i.dim { background: #94a3b8; }
+
+    .cm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin-top: .95rem; }
+    .cm-cell {
+      padding: .72rem .82rem; border-radius: 9px; background: var(--bg); border: 1px solid var(--border);
+    }
+    .cm-cell span { display: block; font-size: .71rem; font-weight: 600; color: var(--subtle); text-transform: uppercase; }
+    .cm-cell strong { display: block; margin-top: .16rem; font: 700 1.05rem/1.2 "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__in">
+      <div class="brand">
+        <div class="brand__logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+            <circle cx="12" cy="12" r="3"/><path d="M12 15v2"/><path d="M12 7v2"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand__title">Manufacturing Defect Inspection Console</h1>
+          <p class="brand__sub">Commutator Micro-Crack Detection · PyTorch Transfer Learning + Grad-CAM + ONNX Runtime</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="status-pill" id="healthBadge"><i aria-hidden="true"></i>Loading Model…</span>
+        <a class="doc-link" href="/docs" target="_blank" rel="noopener">
+          API Swagger
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 17 17 7"/><path d="M7 7h10v10"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="kpis" id="kpis" aria-label="Measured vision benchmark summary"></section>
+
+    <nav class="nav-tabs" role="tablist" aria-label="Inspection views">
+      <button type="button" class="tab-btn on" role="tab" aria-selected="true" data-tab="inspect">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        Live Part Inspection
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="batch">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/>
+          <rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>
+        </svg>
+        Batch Line Queue
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="metrics">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
+        </svg>
+        Model &amp; Grad-CAM Benchmarks
+      </button>
+    </nav>
+
+    <!-- Tab 1: Live Part Inspection -->
+    <section class="panel-view" id="tab-inspect">
+      <div class="grid">
+        <div class="card">
+          <div class="card__head">
+            <h2>1. Select Unseen Test Part or Upload Surface</h2>
+            <p class="card__sub">All preset parts come strictly from the held-out test set (<code>kos41..kos50</code> — unseen during training).</p>
+          </div>
+
+          <div class="sample-grid" id="sampleGrid"></div>
+
+          <div class="upload-box">
+            <div class="upload-row">
+              <strong style="font-size:.82rem;">Custom Factory Surface Upload (JPG / PNG)</strong>
+              <button type="button" class="btn" id="uploadBtn">Inspect Uploaded Image</button>
+            </div>
+            <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" aria-label="Upload surface image" />
+          </div>
+
+          <div class="thresh-box">
+            <div class="thresh-top">
+              <span>QA Reject Cutoff Sensitivity</span>
+              <b id="threshVal">0.50</b>
+            </div>
+            <input type="range" id="threshSlider" min="0.15" max="0.90" step="0.01" value="0.50" />
+            <p class="thresh-help">Lower cutoff minimizes missed defects (False Negatives); higher cutoff reduces manual re-checks.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card__head">
+            <h2>2. ONNX Decision &amp; Grad-CAM Localization</h2>
+            <p class="card__sub" id="inspectSub">Real-time surface scoring via ONNX Runtime with PyTorch Grad-CAM activation overlay.</p>
+          </div>
+
+          <div class="verdict PASS" id="verdictBox">
+            <div>
+              <div class="verdict__tag" id="verdictTag">PASS</div>
+              <p class="verdict__desc" id="verdictDesc">Surface clear — release to assembly.</p>
+            </div>
+            <div class="verdict__score">
+              <div class="verdict__pct" id="defectPct">0.0%</div>
+              <span class="verdict__meta" id="runtimeMeta">ONNX — ms · Δ —</span>
+            </div>
+          </div>
+
+          <div class="vision-pair">
+            <div class="vision-pane">
+              <div class="vision-pane__lbl">
+                <span>Original Surface</span>
+                <span class="mono" id="partTag">—</span>
+              </div>
+              <div class="vision-frame">
+                <img id="origImg" alt="Original commutator surface capture" />
+              </div>
+            </div>
+            <div class="vision-pane">
+              <div class="vision-pane__lbl">
+                <span>Grad-CAM Heatmap</span>
+                <span class="mono" id="zoneTag">—</span>
+              </div>
+              <div class="vision-frame">
+                <img id="camImg" alt="Grad-CAM defect localization overlay" />
+              </div>
+            </div>
+          </div>
+
+          <span class="section-lbl">Inspection Signals &amp; Localization Telemetry</span>
+          <ul class="drivers" id="signals"></ul>
+
+          <details>
+            <summary>Developer Inspection: View Raw API JSON Response</summary>
+            <pre id="rawJson"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Batch Line Screening -->
+    <section class="panel-view" id="tab-batch" hidden>
+      <div class="card">
+        <div class="batch-head">
+          <div class="card__head" style="margin-bottom:0;">
+            <h2>Batch Production Tray Screening (ONNX Runtime)</h2>
+            <p class="card__sub">Scores all 10 held-out test commutator captures via <code>POST /batch-inspect</code>, sorted highest defect risk first.</p>
+          </div>
+          <button type="button" class="btn" id="batchBtn">Run Batch Screening</button>
+        </div>
+
+        <div class="batch-stats" id="batchStats"></div>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capture ID</th>
+                <th>Ground Truth</th>
+                <th>Defect Risk</th>
+                <th>QA Decision</th>
+                <th>ONNX Latency</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="batchRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Model & Grad-CAM Benchmarks -->
+    <section class="panel-view" id="tab-metrics" hidden>
+      <div class="grid">
+        <div class="card">
+          <div class="card__head">
+            <h2 id="cmTitle">Unseen Test Evaluation (80 Commutator Surfaces)</h2>
+            <p class="card__sub" id="cmDesc">Commutator-grouped 60/20/20 split ensures zero same-part camera leakage.</p>
+          </div>
+          <div class="bars" id="cmChart"></div>
+          <div class="cm-grid" id="cmGrid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card__head">
+            <h2>CNN Comparison &amp; ONNX / Grad-CAM Benchmarks</h2>
+            <p class="card__sub" id="modelDesc">Scratch CNN vs Transfer Learning backbones selected strictly on Validation PR-AUC.</p>
+          </div>
+          <div class="bars" id="modelChart"></div>
+          <div class="cm-grid" id="runtimeGrid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DECISION_COPY = {
+      PASS: 'PASS — No significant defect detected; release to assembly.',
+      REINSPECT: 'REINSPECT — Borderline surface signal; route to optical scope check.',
+      REJECT: 'REJECT — High defect confidence; quarantine commutator part.'
+    };
+    let manifest = [];
+    let currentSampleId = null;
+
+    function setTab(name) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.classList.toggle('on', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.panel-view').forEach(panel => {
+        panel.hidden = panel.id !== ('tab-' + name);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+
+    function signalIconSvg() {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', '15'); svg.setAttribute('height', '15');
+      svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', '12'); c.setAttribute('cy', '12'); c.setAttribute('r', '10');
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '12'); l1.setAttribute('x2', '12'); l1.setAttribute('y1', '8'); l1.setAttribute('y2', '12');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '12'); l2.setAttribute('x2', '12.01'); l2.setAttribute('y1', '16'); l2.setAttribute('y2', '16');
+      svg.append(c, l1, l2);
+      return svg;
+    }
+
+    function renderInspection(d) {
+      document.getElementById('verdictBox').className = 'verdict ' + d.decision;
+      document.getElementById('verdictTag').textContent = DECISION_COPY[d.decision].split(' — ')[0];
+      document.getElementById('verdictDesc').textContent = DECISION_COPY[d.decision].split(' — ')[1];
+      document.getElementById('defectPct').textContent = d.defect_pct + '%';
+      document.getElementById('runtimeMeta').textContent =
+        'ONNX ' + d.onnx_latency_ms + ' ms · CAM ' + d.gradcam_latency_ms + ' ms · Parity Δ ' + d.torch_onnx_diff;
+
+      document.getElementById('origImg').src = 'data:image/png;base64,' + d.original_image_b64;
+      document.getElementById('camImg').src = 'data:image/png;base64,' + d.gradcam_overlay_b64;
+      document.getElementById('partTag').textContent = d.sample_meta ? d.sample_meta.sample_id : 'Uploaded';
+      document.getElementById('zoneTag').textContent = d.hotspot.zone;
+
+      document.getElementById('signals').replaceChildren(...d.signals.map(txt => {
+        const li = document.createElement('li');
+        li.append(signalIconSvg(), document.createTextNode(txt));
+        return li;
+      }));
+
+      const slimJson = { ...d, original_image_b64: '<omitted PNG base64>', gradcam_overlay_b64: '<omitted PNG base64>' };
+      document.getElementById('rawJson').textContent = JSON.stringify(slimJson, null, 2);
+    }
+
+    async function inspectSample(sampleId) {
+      currentSampleId = sampleId;
+      document.querySelectorAll('#sampleGrid .sc-btn').forEach(b => b.classList.toggle('on', b.dataset.sid === sampleId));
+      const fd = new FormData();
+      fd.append('sample_id', sampleId);
+      fd.append('threshold', document.getElementById('threshSlider').value);
+      const res = await fetch('/inspect', { method: 'POST', body: fd });
+      if (!res.ok) return;
+      renderInspection(await res.json());
+    }
+
+    async function inspectUpload() {
+      const input = document.getElementById('fileInput');
+      if (!input.files || !input.files[0]) return;
+      const btn = document.getElementById('uploadBtn');
+      btn.disabled = true; btn.textContent = 'Inspecting…';
+      try {
+        currentSampleId = null;
+        document.querySelectorAll('#sampleGrid .sc-btn').forEach(b => b.classList.remove('on'));
+        const fd = new FormData();
+        fd.append('file', input.files[0]);
+        fd.append('threshold', document.getElementById('threshSlider').value);
+        const res = await fetch('/inspect', { method: 'POST', body: fd });
+        const body = await res.json();
+        if (!res.ok) {
+          alert(body.detail || 'Upload failed');
+          return;
+        }
+        renderInspection(body);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Inspect Uploaded Image';
+      }
+    }
+
+    function makeBar(label, valueText, pct, muted) {
+      const row = document.createElement('div'); row.className = 'bar-row';
+      const top = document.createElement('div'); top.className = 'bar-row__top';
+      const l = document.createElement('span'); l.textContent = label;
+      const r = document.createElement('b'); r.textContent = valueText;
+      top.append(l, r);
+      const tr = document.createElement('div'); tr.className = 'track';
+      const fill = document.createElement('i');
+      if (muted) fill.className = 'dim';
+      fill.style.width = Math.max(4, pct) + '%';
+      tr.appendChild(fill);
+      row.append(top, tr);
+      return row;
+    }
+
+    async function loadSummary() {
+      const [h, m, s] = await Promise.all([
+        fetch('/health').then(r => r.json()),
+        fetch('/metrics').then(r => r.json()),
+        fetch('/samples').then(r => r.json()),
+      ]);
+
+      const badge = document.getElementById('healthBadge');
+      badge.replaceChildren(
+        Object.assign(document.createElement('i'), { ariaHidden: 'true' }),
+        document.createTextNode(h.model + ' · ONNX ' + h.onnx_model_mb + ' MB')
+      );
+
+      document.getElementById('threshSlider').value = String(h.reject_threshold);
+      document.getElementById('threshVal').textContent = Number(h.reject_threshold).toFixed(2);
+
+      const win = m.results.find(r => r.model === m.selected_model) || m.results[0];
+      const cm = win.confusion_matrix;
+      const rb = m.runtime_benchmark;
+      const gc = rb.gradcam_eval;
+
+      document.getElementById('kpis').replaceChildren(...[
+        ['Commutator Dataset', m.counts.total + ' Surfaces', m.counts.total_defects + ' defects across 50 physical parts', false],
+        ['Selected Backbone', m.selected_model, 'Val PR-AUC ' + win.val_pr_auc + ' · Test PR-AUC ' + win.pr_auc, true],
+        ['Defect Recall & FNR', (win.recall * 100).toFixed(1) + '% / ' + (win.false_negative_rate * 100).toFixed(1) + '%', cm.tp + ' / ' + (cm.tp + cm.fn) + ' unseen test defects caught', true],
+        ['ONNX Speed & Loc Hit', rb.onnx_median_ms + ' ms · ' + gc.tolerance_16px_pointing_game_pct + '%', rb.onnx_speedup_x + 'x vs PyTorch · ' + rb.max_prob_parity_diff + ' max Δ', false]
+      ].map(([lbl, val, sub, hi]) => {
+        const box = document.createElement('div'); box.className = 'kpi' + (hi ? ' hi' : '');
+        const sp = document.createElement('span'); sp.textContent = lbl;
+        const st = document.createElement('strong'); st.textContent = val;
+        const sm = document.createElement('small'); sm.textContent = sub;
+        box.append(sp, st, sm);
+        return box;
+      }));
+
+      manifest = s.samples || [];
+      document.getElementById('sampleGrid').replaceChildren(...manifest.map(item => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sc-btn';
+        btn.dataset.sid = item.sample_id;
+
+        const top = document.createElement('div'); top.className = 'sc-btn__top';
+        const st = document.createElement('strong'); st.textContent = item.sample_id;
+        const tag = document.createElement('span');
+        tag.className = 'gt-tag ' + (item.is_defective ? 'def' : 'ok');
+        tag.textContent = item.is_defective ? 'DEFECT' : 'OK';
+        top.append(st, tag);
+
+        const sub = document.createElement('span');
+        sub.textContent = item.is_defective ? (item.defect_pixels.toLocaleString() + ' crack px') : 'Clean surface';
+        btn.append(top, sub);
+        btn.addEventListener('click', () => inspectSample(item.sample_id));
+        return btn;
+      }));
+
+      document.getElementById('cmTitle').textContent = m.selected_model + ': Unseen Test Breakdown (' + m.counts.test + ' Surfaces)';
+      document.getElementById('cmDesc').textContent =
+        'Train: ' + m.counts.train + ' · Val: ' + m.counts.val + ' · Test: ' + m.counts.test + ' (' + m.split_policy + ').';
+      document.getElementById('cmChart').replaceChildren(
+        makeBar('Defects Caught (True Positives)', cm.tp + ' / ' + (cm.tp + cm.fn), Math.round(cm.tp * 100 / Math.max(1, cm.tp + cm.fn)), false),
+        makeBar('Clean Surfaces Cleared (True Negatives)', cm.tn + ' / ' + (cm.tn + cm.fp), Math.round(cm.tn * 100 / Math.max(1, cm.tn + cm.fp)), false),
+        makeBar('Errors (False Positives + Missed Defects)', cm.fp + ' FP · ' + cm.fn + ' FN', Math.max(4, Math.round((cm.fp + cm.fn) * 100 / Math.max(1, m.counts.test))), true)
+      );
+
+      document.getElementById('cmGrid').replaceChildren(...[
+        ['True Positives (TP)', String(cm.tp)],
+        ['True Negatives (TN)', String(cm.tn)],
+        ['False Positives (FP)', String(cm.fp)],
+        ['False Negatives (Escaped)', String(cm.fn)]
+      ].map(([lbl, val]) => {
+        const cell = document.createElement('div'); cell.className = 'cm-cell';
+        const sp = document.createElement('span'); sp.textContent = lbl;
+        const st = document.createElement('strong'); st.textContent = val;
+        cell.append(sp, st);
+        return cell;
+      }));
+
+      document.getElementById('modelChart').replaceChildren(...m.results.map(row =>
+        makeBar(
+          row.model + ' (' + (row.params / 1e6).toFixed(2) + 'M · Rec ' + (row.recall * 100).toFixed(0) + '%)',
+          'Test PR-AUC ' + row.pr_auc,
+          Math.round(row.pr_auc * 100),
+          row.model !== m.selected_model
+        )
+      ));
+
+      document.getElementById('runtimeGrid').replaceChildren(...[
+        ['Grad-CAM Pointing (±16px)', gc.tolerance_16px_pointing_game_pct + '%'],
+        ['Exact Pixel Hit-Rate', gc.exact_pointing_game_pct + '%'],
+        ['ONNX vs PyTorch Latency', rb.onnx_median_ms + ' vs ' + rb.pytorch_median_ms + ' ms'],
+        ['Max Parity Error (ONNX)', String(rb.max_prob_parity_diff)]
+      ].map(([lbl, val]) => {
+        const cell = document.createElement('div'); cell.className = 'cm-cell';
+        const sp = document.createElement('span'); sp.textContent = lbl;
+        const st = document.createElement('strong'); st.textContent = val;
+        cell.append(sp, st);
+        return cell;
+      }));
+
+      const firstDefect = manifest
+        .filter(x => x.is_defective)
+        .sort((a, b) => (b.defect_pixels || 0) - (a.defect_pixels || 0))[0] || manifest[0];
+      if (firstDefect) await inspectSample(firstDefect.sample_id);
+      await runBatch(false);
+    }
+
+    async function runBatch(showStatus) {
+      const btn = document.getElementById('batchBtn');
+      if (showStatus) { btn.disabled = true; btn.textContent = 'Running…'; }
+      try {
+        const res = await fetch('/batch-inspect', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({})
+        });
+        const out = await res.json();
+        document.getElementById('batchStats').replaceChildren(...[
+          'Total: ' + out.count,
+          'Rejected: ' + out.rejected,
+          'Reinspect: ' + out.reinspect,
+          'Passed: ' + out.passed,
+          'Avg ONNX: ' + out.avg_onnx_ms + ' ms'
+        ].map(txt => {
+          const chip = document.createElement('span');
+          chip.className = 'stat-chip';
+          chip.textContent = txt;
+          return chip;
+        }));
+
+        document.getElementById('batchRows').replaceChildren(...out.results.map(item => {
+          const tr = document.createElement('tr');
+          const td1 = document.createElement('td'); td1.className = 'mono'; td1.textContent = item.sample_id;
+          const td2 = document.createElement('td'); td2.textContent = item.ground_truth;
+          const td3 = document.createElement('td'); td3.className = 'mono'; td3.textContent = item.defect_pct + '%';
+          const td4 = document.createElement('td');
+          const pill = document.createElement('span'); pill.className = 'pill ' + item.decision; pill.textContent = item.decision;
+          td4.appendChild(pill);
+          const td5 = document.createElement('td'); td5.className = 'mono'; td5.textContent = item.onnx_latency_ms + ' ms';
+          const td6 = document.createElement('td');
+          const viewBtn = document.createElement('button');
+          viewBtn.type = 'button'; viewBtn.className = 'inspect-link'; viewBtn.textContent = 'Inspect CAM →';
+          viewBtn.addEventListener('click', () => { setTab('inspect'); inspectSample(item.sample_id); });
+          td6.appendChild(viewBtn);
+          tr.append(td1, td2, td3, td4, td5, td6);
+          return tr;
+        }));
+      } finally {
+        btn.disabled = false;
+        if (showStatus) btn.textContent = 'Run Batch Screening';
+      }
+    }
+
+    document.getElementById('uploadBtn').addEventListener('click', inspectUpload);
+    document.getElementById('batchBtn').addEventListener('click', () => runBatch(true));
+    document.getElementById('threshSlider').addEventListener('input', e => {
+      document.getElementById('threshVal').textContent = Number(e.target.value).toFixed(2);
+    });
+    document.getElementById('threshSlider').addEventListener('change', () => {
+      if (currentSampleId) inspectSample(currentSampleId);
+      else if (document.getElementById('fileInput').files?.length) inspectUpload();
+    });
+
+    loadSummary();
+  </script>
+</body>
+</html>
