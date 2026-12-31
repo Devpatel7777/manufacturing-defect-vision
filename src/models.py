@@ -3,6 +3,13 @@ import torch.nn as nn
 import torchvision.models as models
 
 
+def dual_pool_vector(feat: torch.Tensor) -> torch.Tensor:
+    """Concatenate global average and max spatial pooling into one defect-sensitive vector."""
+    avg_p = torch.mean(feat, dim=(2, 3))
+    max_p = torch.amax(feat, dim=(2, 3))
+    return torch.cat([avg_p, max_p], dim=1)
+
+
 class ScratchDefectCNN(nn.Module):
     """Simple 4-block CNN baseline trained from scratch with Dual Avg+Max pooling."""
 
@@ -32,11 +39,13 @@ class ScratchDefectCNN(nn.Module):
     def gradcam_layer(self) -> nn.Module:
         return self.features[-2]
 
+    @torch.no_grad()
+    def encode(self, x: torch.Tensor) -> torch.Tensor:
+        v = dual_pool_vector(self.features(x))
+        return v / (v.norm(dim=1, keepdim=True) + 1e-8)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        f = self.features(x)
-        avg_p = torch.mean(f, dim=(2, 3))
-        max_p = torch.amax(f, dim=(2, 3))
-        return self.head(torch.cat([avg_p, max_p], dim=1)).squeeze(1)
+        return self.head(dual_pool_vector(self.features(x))).squeeze(1)
 
 
 class DualPoolingTransferCNN(nn.Module):
@@ -75,11 +84,13 @@ class DualPoolingTransferCNN(nn.Module):
             return self.features[-1][-1]
         return self.features[-1]
 
+    @torch.no_grad()
+    def encode(self, x: torch.Tensor) -> torch.Tensor:
+        v = dual_pool_vector(self.features(x))
+        return v / (v.norm(dim=1, keepdim=True) + 1e-8)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        f = self.features(x)
-        avg_p = torch.mean(f, dim=(2, 3))
-        max_p = torch.amax(f, dim=(2, 3))
-        return self.head(torch.cat([avg_p, max_p], dim=1)).squeeze(1)
+        return self.head(dual_pool_vector(self.features(x))).squeeze(1)
 
 
 def build_model(arch_name: str, pretrained: bool = True) -> nn.Module:

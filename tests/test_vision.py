@@ -65,23 +65,35 @@ def test_sample_inspection_separates_defect_and_clean_with_gradcam():
 
 def test_multipart_upload_and_bad_input_handling():
     samples = client.get("/samples").json()["samples"]
-    img_path = SAMPLES_DIR / samples[0]["filename"]
+    defective_meta = max((s for s in samples if s["is_defective"]), key=lambda s: s["defect_pixels"])
+    img_path = SAMPLES_DIR / defective_meta["filename"]
 
     with open(img_path, "rb") as f:
-        ok = client.post("/inspect", files={"file": (samples[0]["filename"], f, "image/jpeg")})
+        ok = client.post("/inspect", files={"file": (defective_meta["filename"], f, "image/jpeg")})
     assert ok.status_code == 200
-    assert "gradcam_overlay_b64" in ok.json()
+    body_ok = ok.json()
+    assert body_ok["in_domain"] is True
+    assert body_ok["decision"] == "REJECT"
+    assert body_ok["ood"]["ood_similarity"] >= 0.845
+    assert "gradcam_overlay_b64" in body_ok
+
+    dl = client.get(f"/samples/{defective_meta['sample_id']}/image?download=1")
+    assert dl.status_code == 200
+    assert "attachment;" in dl.headers.get("content-disposition", "")
 
     # Corrupt non-image bytes must return HTTP 400
     bad = client.post("/inspect", files={"file": ("broken.jpg", b"not-a-valid-image", "image/jpeg")})
     assert bad.status_code == 400
 
-    # Valid tiny PNG generated in-memory should also work cleanly
+    # Uniform or off-domain RGB imagery must trigger OUT_OF_DOMAIN guardrail safely
     buf = io.BytesIO()
-    Image.new("RGB", (200, 400), color=(140, 145, 150)).save(buf, format="PNG")
+    Image.new("RGB", (200, 400), color=(30, 175, 85)).save(buf, format="PNG")
     buf.seek(0)
-    synthetic_ok = client.post("/inspect", files={"file": ("clean_part.png", buf.read(), "image/png")})
-    assert synthetic_ok.status_code == 200
+    ood_res = client.post("/inspect", files={"file": ("pcb_green.png", buf.read(), "image/png")})
+    assert ood_res.status_code == 200
+    ood_body = ood_res.json()
+    assert ood_body["in_domain"] is False
+    assert ood_body["decision"] == "OUT_OF_DOMAIN"
 
 
 def test_batch_inspect_sorts_highest_risk_first():

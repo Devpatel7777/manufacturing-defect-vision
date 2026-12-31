@@ -309,6 +309,22 @@ def main():
 
     metrics_path = ARTIFACTS_DIR / "metrics.json"
     metrics_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+    # Export kNN OOD reference embeddings for uploaded image domain validation
+    embs = []
+    winner_model.eval()
+    for r in splits["train"]:
+        with Image.open(r.image_path) as im:
+            from src.dataset import preprocess_pil
+            x_ref = preprocess_pil(im).unsqueeze(0)
+        embs.append(winner_model.encode(x_ref)[0].numpy())
+    np.savez_compressed(
+        ARTIFACTS_DIR / "ood_index.npz",
+        embeddings=np.stack(embs).astype(np.float16),
+        sim_threshold=np.array([0.845], dtype=np.float32),
+        sat_threshold=np.array([35.0], dtype=np.float32),
+    )
+
     print("\n=== FINAL BENCHMARK REPORT ===")
     print(json.dumps(report, indent=2))
 

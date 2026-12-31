@@ -21,7 +21,7 @@ Manual visual quality inspection on high-speed manufacturing lines is slow and f
 - **Aspect-Preserving Micro-Crack Representation:** Native `500 × 1240` KolektorSDD metal strips are resized to **`512 × 224`** (`H × W`) instead of square `224 × 224`, preserving hairline crack geometry across tall part captures.
 - **Dual Avg + Max Spatial Pooling:** Replaces standard Global Average Pooling (`AvgPool`) with **`[AdaptiveAvgPool2d, AdaptiveMaxPool2d]`** so sparse localized crack activations are never diluted across healthy background pixels.
 - **Imbalance Handling Without Leakage:** Trained on **Commutator-ID Grouped 60/20/20 splits** (`kos01..kos30` Train, `kos31..kos40` Validation, `kos41..kos50` Test — zero same-part camera overlap) with `pos_weight = 6.97` (`BCEWithLogitsLoss`) and Validation cutoff selection prioritizing low False Negatives.
-- **Fast ONNX Scoring + Visual Explainability (`Grad-CAM`):** Production triage (`PASS / REINSPECT / REJECT`) executes on **ONNX Runtime** (`25.56 ms` median CPU latency, **`2.52x` faster** than eager PyTorch), paired with on-demand **Grad-CAM** overlays and hotspot bounding coordinates.
+- **Fast ONNX Scoring + Visual Explainability (`Grad-CAM`) & OOD Guardrail:** Production triage (`PASS / REINSPECT / REJECT`) executes on **ONNX Runtime** (`25.56 ms` median CPU latency, **`2.52x` faster** than eager PyTorch), paired with on-demand **Grad-CAM** overlays and an embedding similarity + saturation **Out-of-Domain Guardrail** (`OUT_OF_DOMAIN`) to reject non-commutator uploads safely.
 
 ---
 
@@ -62,6 +62,7 @@ Measured across all `80` unseen test captures and `10` ground-truth defective te
 - **PyTorch vs ONNX Probability Parity:** `0.000005` max diff (`0.0` mean diff)
 - **Median CPU Latency:** `25.56 ms` (ONNX Runtime) vs `64.35 ms` (PyTorch FP32) — **`2.52x` speedup**
 - **Grad-CAM Pointing Game (`±16 px` tolerance):** **`100.0%` (`10/10` test defects localized)** | Exact pixel hit: `40.0%` | Mean Region IoU: `0.4576` *(vs `0.1261` for `ScratchCNN`)*
+- **Out-of-Domain Upload Guardrail:** `ResNet18` Top-3 kNN cosine similarity (`>= 0.845`) + HSV saturation check (`<= 35.0`) against `239` training captures (`artifacts/ood_index.npz`) accepts `100%` of `160` unseen Val + Test commutators (`min sim = 0.8534`, `max sat = 0.0`) while flagging unrelated portraits, animals, UI screenshots, and colorful surfaces (`0.62 – 0.83`) as `OUT_OF_DOMAIN`.
 
 ### C. Honest Failure Analysis
 - Among the 10 committed unseen test samples (`data/samples/`), the four moderate-to-large cracks (`3,665` to `6,457` pixels) score `100.0%` defect risk (`REJECT`) and all five clean parts score `0.0% – 6.5%` (`PASS`).
@@ -86,6 +87,7 @@ manufacturing-defect-vision/
 ├── artifacts/
 │   ├── defect_model.onnx       # Exported ONNX graph (42.63 MB)
 │   ├── defect_model.pt         # PyTorch weights & calibrated QA thresholds for Grad-CAM
+│   ├── ood_index.npz           # Normalized train embeddings (239×1024) & OOD cutoffs
 │   └── metrics.json            # Full validation/test evaluation & ONNX/Grad-CAM telemetry
 ├── data/samples/               # 10 held-out unseen test commutator captures & masks + manifest.json
 ├── tests/test_vision.py        # End-to-end API, image validation, batch sorting & ONNX parity tests

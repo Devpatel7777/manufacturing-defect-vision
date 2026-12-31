@@ -16,7 +16,7 @@ ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
 
 def load_bundle() -> tuple[dict, dict, list[dict]]:
-    """Load trained PyTorch weights (for Grad-CAM), ONNX Runtime session, metrics, and test manifest."""
+    """Load trained PyTorch weights (Grad-CAM + OOD encoder), ONNX Runtime session, metrics, and manifest."""
     ckpt = torch.load(ARTIFACTS_DIR / "defect_model.pt", map_location="cpu", weights_only=True)
     model = build_model(ckpt["arch"], pretrained=False)
     model.load_state_dict(ckpt["state_dict"])
@@ -25,11 +25,13 @@ def load_bundle() -> tuple[dict, dict, list[dict]]:
     onnx_path = ARTIFACTS_DIR / "defect_model.onnx"
     sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
 
-    # Warm up PyTorch & ONNX threadpools once at startup
     dummy = torch.zeros(1, 3, IMG_H, IMG_W, dtype=torch.float32)
     with torch.no_grad():
         _ = model(dummy)
     sess.run(None, {"image": dummy.numpy()})
+
+    ood_path = ARTIFACTS_DIR / "ood_index.npz"
+    ood_data = np.load(ood_path) if ood_path.exists() else None
 
     metrics = json.loads((ARTIFACTS_DIR / "metrics.json").read_text(encoding="utf-8"))
     manifest = json.loads((SAMPLES_DIR / "manifest.json").read_text(encoding="utf-8"))
@@ -40,8 +42,36 @@ def load_bundle() -> tuple[dict, dict, list[dict]]:
         "threshold": float(ckpt["threshold"]),
         "reinspect_threshold": float(ckpt["reinspect_threshold"]),
         "onnx_mb": round(onnx_path.stat().st_size / (1024 * 1024), 2),
+        "ood_embs": ood_data["embeddings"].astype(np.float32) if ood_data is not None else None,
+        "ood_sim_threshold": float(ood_data["sim_threshold"][0]) if ood_data is not None else 0.845,
+        "ood_sat_threshold": float(ood_data["sat_threshold"][0]) if ood_data is not None else 35.0,
     }
     return bundle, metrics, manifest
+
+
+def check_in_domain(pil_img: Image.Image, tensor: torch.Tensor, bundle: dict) -> dict:
+    """Detect non-commutator uploads via kNN ResNet18 cosine similarity and HSV color saturation."""
+    sat_mean = float(np.array(pil_img.convert("HSV"))[..., 1].mean())
+    if bundle.get("ood_embs") is None:
+        return {
+            "in_domain": sat_mean <= bundle["ood_sat_threshold"],
+            "ood_similarity": 1.0,
+            "ood_sim_threshold": bundle["ood_sim_threshold"],
+            "saturation_mean": round(sat_mean, 1),
+            "ood_sat_threshold": bundle["ood_sat_threshold"],
+        }
+
+    emb = bundle["model"].encode(tensor)[0].numpy()
+    sims = bundle["ood_embs"] @ emb
+    knn_sim = float(np.sort(sims)[-3:].mean())
+    in_domain = (knn_sim >= bundle["ood_sim_threshold"]) and (sat_mean <= bundle["ood_sat_threshold"])
+    return {
+        "in_domain": in_domain,
+        "ood_similarity": round(knn_sim, 4),
+        "ood_sim_threshold": bundle["ood_sim_threshold"],
+        "saturation_mean": round(sat_mean, 1),
+        "ood_sat_threshold": bundle["ood_sat_threshold"],
+    }
 
 
 def _zone_label(peak_norm: list[float]) -> str:
@@ -51,7 +81,27 @@ def _zone_label(peak_norm: list[float]) -> str:
     return f"{vert}-{horiz}"
 
 
-def _build_signals(prob: float, decision: str, reject_thr: float, reinspect_thr: float, hotspot: dict, gt_label: str | None) -> list[str]:
+def _build_signals(
+    prob: float,
+    decision: str,
+    reject_thr: float,
+    reinspect_thr: float,
+    hotspot: dict,
+    gt_label: str | None,
+    ood: dict,
+) -> list[str]:
+    if not ood["in_domain"]:
+        reasons = []
+        if ood["ood_similarity"] < ood["ood_sim_threshold"]:
+            reasons.append(f"feature similarity {ood['ood_similarity']:.3f} < {ood['ood_sim_threshold']:.3f} cutoff")
+        if ood["saturation_mean"] > ood["ood_sat_threshold"]:
+            reasons.append(f"color saturation {ood['saturation_mean']:.1f} > {ood['ood_sat_threshold']:.1f} monochrome cutoff")
+        reason_str = " and ".join(reasons) or "distribution mismatch"
+        return [
+            f"Out-of-Domain Guardrail triggered ({reason_str}).",
+            "Expected a brushed-metal commutator surface strip (KolektorSDD domain); raw classifier output withheld from triage.",
+        ]
+
     signals = []
     pct = round(prob * 100.0, 1)
     if decision == "REJECT":
@@ -66,15 +116,16 @@ def _build_signals(prob: float, decision: str, reject_thr: float, reinspect_thr:
         signals.append(
             f"Borderline anomaly score {pct}% sits between review ({reinspect_thr * 100:.1f}%) and reject ({reject_thr * 100:.1f}%) bounds — route to optical scope."
         )
-        signals.append(
-            f"Primary surface focus detected near {_zone_label(hotspot['peak_norm'])} zone."
-        )
+        signals.append(f"Primary surface focus detected near {_zone_label(hotspot['peak_norm'])} zone.")
     else:
         signals.append(
             f"Clean surface score ({pct}% defect risk) remains cleanly below review threshold ({reinspect_thr * 100:.1f}%)."
         )
         signals.append("No concentrated surface crack hotspot above Grad-CAM threshold.")
 
+    signals.append(
+        f"In-domain check passed (Top-3 similarity {ood['ood_similarity']:.3f} >= {ood['ood_sim_threshold']:.3f}, saturation {ood['saturation_mean']:.1f})."
+    )
     if gt_label is not None:
         signals.append(f"Unseen held-out test annotation: {gt_label}.")
     return signals
@@ -86,11 +137,13 @@ def inspect_image(
     threshold_override: float | None = None,
     sample_meta: dict | None = None,
 ) -> dict:
-    """Run ONNX fast risk scoring + PyTorch Grad-CAM localization on one industrial surface image."""
+    """Run OOD domain guardrail, ONNX scoring, and PyTorch Grad-CAM localization."""
     reject_thr = float(threshold_override) if threshold_override is not None else bundle["threshold"]
     reinspect_thr = round(max(0.10, min(reject_thr - 0.15, bundle["reinspect_threshold"])), 3)
 
-    tensor = preprocess_pil(pil_img).unsqueeze(0)  # (1, 3, H, W)
+    tensor = preprocess_pil(pil_img).unsqueeze(0)
+    ood = check_in_domain(pil_img, tensor, bundle)
+
     t_onnx = time.perf_counter()
     logit_onnx = bundle["onnx_session"].run(None, {"image": tensor.numpy()})[0]
     onnx_ms = round((time.perf_counter() - t_onnx) * 1000.0, 2)
@@ -104,12 +157,18 @@ def inspect_image(
         cam.remove()
     gradcam_ms = round((time.perf_counter() - t_cam) * 1000.0, 2)
 
-    if prob_onnx >= reject_thr:
+    if not ood["in_domain"]:
+        decision = "OUT_OF_DOMAIN"
+        is_defective = False
+    elif prob_onnx >= reject_thr:
         decision = "REJECT"
+        is_defective = True
     elif prob_onnx >= reinspect_thr:
         decision = "REINSPECT"
+        is_defective = True
     else:
         decision = "PASS"
+        is_defective = False
 
     orig_b64, overlay_b64, hotspot = render_visuals(pil_img, cam_01, decision)
     gt_label = sample_meta.get("ground_truth_label") if sample_meta else None
@@ -117,8 +176,10 @@ def inspect_image(
     return {
         "model": bundle["arch"],
         "runtime": "onnxruntime",
+        "in_domain": ood["in_domain"],
+        "ood": ood,
         "decision": decision,
-        "is_defective": prob_onnx >= reinspect_thr,
+        "is_defective": is_defective,
         "defect_probability": round(prob_onnx, 4),
         "defect_pct": round(prob_onnx * 100.0, 1),
         "reject_threshold": round(reject_thr, 3),
@@ -131,7 +192,7 @@ def inspect_image(
             "peak_norm": hotspot["peak_norm"],
             "bbox_norm": hotspot["bbox_norm"],
         },
-        "signals": _build_signals(prob_onnx, decision, reject_thr, reinspect_thr, hotspot, gt_label),
+        "signals": _build_signals(prob_onnx, decision, reject_thr, reinspect_thr, hotspot, gt_label, ood),
         "sample_meta": sample_meta,
         "original_image_b64": orig_b64,
         "gradcam_overlay_b64": overlay_b64,

@@ -59,11 +59,12 @@ def get_samples():
 
 
 @app.get("/samples/{sample_id}/image")
-def get_sample_image(sample_id: str):
+def get_sample_image(sample_id: str, download: bool = Query(default=False)):
     meta = SAMPLE_INDEX.get(sample_id)
     if not meta:
         raise HTTPException(status_code=404, detail=f"Sample '{sample_id}' not found")
-    return FileResponse(SAMPLES_DIR / meta["filename"], media_type="image/jpeg")
+    headers = {"Content-Disposition": f'attachment; filename="{meta["filename"]}"'} if download else None
+    return FileResponse(SAMPLES_DIR / meta["filename"], media_type="image/jpeg", headers=headers)
 
 
 @app.post("/inspect")
