@@ -184,7 +184,7 @@ def build_multidomain_splits(raw_dirs: dict[str, Path] | None = None, seed: int 
                 _, area, bbox = extract_mask_stats(mask_p) if lbl == 1 and mask_p.exists() else (0, 0, None)
                 splits[sp].append(
                     SampleRecord(
-                        sample_id=f"mt_{cls_dir_name.replace('MT_', '').lower()}_{img_path.stem[:14]}",
+                        sample_id=f"mt_{cls_dir_name.replace('MT_', '').lower()}_{img_path.stem}",
                         domain="MagneticTile",
                         subtype=subtype,
                         part_id=gkey,
@@ -213,10 +213,10 @@ def build_multidomain_splits(raw_dirs: dict[str, Path] | None = None, seed: int 
             for img_path in files:
                 splits[sp].append(
                     SampleRecord(
-                        sample_id=f"cast_{img_path.stem[:18]}",
+                        sample_id=f"cast_{img_path.stem}",
                         domain="MetalCasting",
                         subtype=subtype,
-                        part_id=img_path.stem[:14],
+                        part_id=img_path.stem,
                         split=sp,
                         image_path=img_path,
                         mask_path=None,

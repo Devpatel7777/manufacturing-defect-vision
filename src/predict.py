@@ -1,3 +1,4 @@
+import threading
 import json
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ from src.models import build_model
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
+_CAM_LOCK = threading.Lock()
 
 
 def load_bundle() -> tuple[dict, dict, list[dict]]:
@@ -153,10 +155,46 @@ def inspect_image(
 ) -> dict:
     """Run OOD domain guardrail, ONNX scoring, and PyTorch Grad-CAM localization."""
     reject_thr = float(threshold_override) if threshold_override is not None else bundle["threshold"]
-    reinspect_thr = round(max(0.10, min(reject_thr - 0.15, bundle["reinspect_threshold"])), 3)
+    # Keep reinspect strictly below reject_thr even when caller sends threshold < 0.25
+    reinspect_thr = round(
+        min(bundle["reinspect_threshold"], max(0.01, reject_thr - 0.15))
+        if reject_thr > 0.16
+        else max(0.01, reject_thr * 0.6),
+        3,
+    )
 
     tensor = preprocess_pil(pil_img).unsqueeze(0)
     ood = check_in_domain(pil_img, tensor, bundle)
+
+    if not ood["in_domain"]:
+        orig_img = letterbox_square(pil_img, size=IMG_SIZE)
+        from src.gradcam import pil_to_png_b64
+        orig_b64 = pil_to_png_b64(orig_img)
+        hotspot = {"peak_norm": [0.5, 0.5], "bbox_norm": [0.0, 0.0, 0.0, 0.0]}
+        return {
+            "model": bundle["arch"],
+            "runtime": "onnxruntime",
+            "in_domain": False,
+            "ood": ood,
+            "decision": "OUT_OF_DOMAIN",
+            "is_defective": False,
+            "defect_probability": None,
+            "defect_pct": None,
+            "reject_threshold": round(reject_thr, 3),
+            "reinspect_threshold": round(reinspect_thr, 3),
+            "onnx_latency_ms": 0.0,
+            "gradcam_latency_ms": 0.0,
+            "torch_onnx_diff": 0.0,
+            "hotspot": {
+                "zone": "N/A",
+                "peak_norm": hotspot["peak_norm"],
+                "bbox_norm": hotspot["bbox_norm"],
+            },
+            "signals": _build_signals(0.0, "OUT_OF_DOMAIN", reject_thr, reinspect_thr, hotspot, None, ood),
+            "sample_meta": sample_meta,
+            "original_image_b64": orig_b64,
+            "gradcam_overlay_b64": orig_b64,
+        }
 
     t_onnx = time.perf_counter()
     logit_onnx = bundle["onnx_session"].run(None, {"image": tensor.numpy()})[0]
@@ -164,17 +202,15 @@ def inspect_image(
     prob_onnx = float(1.0 / (1.0 + np.exp(-float(logit_onnx.reshape(-1)[0]))))
 
     t_cam = time.perf_counter()
-    cam = GradCAM(bundle["model"], bundle["model"].gradcam_layer)
-    try:
-        prob_torch, cam_01 = cam.generate(tensor)
-    finally:
-        cam.remove()
+    with _CAM_LOCK:
+        cam = GradCAM(bundle["model"], bundle["model"].gradcam_layer)
+        try:
+            prob_torch, cam_01 = cam.generate(tensor)
+        finally:
+            cam.remove()
     gradcam_ms = round((time.perf_counter() - t_cam) * 1000.0, 2)
 
-    if not ood["in_domain"]:
-        decision = "OUT_OF_DOMAIN"
-        is_defective = False
-    elif prob_onnx >= reject_thr:
+    if prob_onnx >= reject_thr:
         decision = "REJECT"
         is_defective = True
     elif prob_onnx >= reinspect_thr:

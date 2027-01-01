@@ -89,6 +89,26 @@ def test_multipart_upload_and_bad_input_handling():
         ood_body = ood_res.json()
         assert ood_body["in_domain"] is False
         assert ood_body["decision"] == "OUT_OF_DOMAIN"
+        assert ood_body["defect_probability"] is None
+        assert ood_body["defect_pct"] is None
+        assert ood_body["onnx_latency_ms"] == 0.0
+
+
+def test_threshold_ordering_and_validation_edges():
+    samples = client.get("/samples").json()["samples"]
+    sid = samples[0]["sample_id"]
+
+    low_thr = client.post("/inspect", data={"sample_id": sid, "threshold": "0.05"})
+    assert low_thr.status_code == 200
+    body = low_thr.json()
+    assert body["reinspect_threshold"] < body["reject_threshold"]
+
+    assert client.post("/inspect", data={"sample_id": "nonexistent_id"}).status_code == 404
+    assert client.post("/inspect").status_code == 422
+    assert client.post("/batch-inspect", json={"sample_ids": []}).status_code == 422
+
+    oversize = client.post("/inspect", files={"file": ("huge.jpg", b"0" * (10 * 1024 * 1024 + 10), "image/jpeg")})
+    assert oversize.status_code == 413
 
 
 def test_batch_inspect_sorts_highest_risk_first():

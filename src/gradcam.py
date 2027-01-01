@@ -85,7 +85,8 @@ def evaluate_pointing_game(cam_01: np.ndarray, mask_bool: np.ndarray, tolerance_
 def extract_hotspot_box(cam_01: np.ndarray, active_thresh: float = 0.55) -> dict:
     """Return normalized hotspot coordinates and bounding box of peak Grad-CAM activation."""
     h, w = cam_01.shape
-    py, px = np.unravel_index(np.argmax(cam_01), cam_01.shape)
+    py_idx, px_idx = np.unravel_index(np.argmax(cam_01), cam_01.shape)
+    px, py = int(px_idx), int(py_idx)
     ys, xs = np.where(cam_01 >= active_thresh)
     if len(xs) == 0:
         x1, x2 = max(0, px - 18), min(w - 1, px + 18)
@@ -94,10 +95,10 @@ def extract_hotspot_box(cam_01: np.ndarray, active_thresh: float = 0.55) -> dict
         x1, x2 = int(xs.min()), int(xs.max())
         y1, y2 = int(ys.min()), int(ys.max())
     return {
-        "peak_x": int(px),
-        "peak_y": int(py),
+        "peak_x": px,
+        "peak_y": py,
         "peak_norm": [round(float(px / w), 3), round(float(py / h), 3)],
-        "bbox_norm": [round(x1 / w, 3), round(y1 / h, 3), round(x2 / w, 3), round(y2 / h, 3)],
+        "bbox_norm": [round(float(x1 / w), 3), round(float(y1 / h), 3), round(float(x2 / w), 3), round(float(y2 / h), 3)],
         "bbox_px": [x1, y1, x2, y2],
     }
 

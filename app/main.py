@@ -63,12 +63,14 @@ def get_sample_image(sample_id: str, download: bool = Query(default=False)):
     meta = SAMPLE_INDEX.get(sample_id)
     if not meta:
         raise HTTPException(status_code=404, detail=f"Sample '{sample_id}' not found")
+    img_file = SAMPLES_DIR / meta["filename"]
+    mtype = "image/png" if img_file.suffix.lower() == ".png" else "image/jpeg"
     headers = {"Content-Disposition": f'attachment; filename="{meta["filename"]}"'} if download else None
-    return FileResponse(SAMPLES_DIR / meta["filename"], media_type="image/jpeg", headers=headers)
+    return FileResponse(img_file, media_type=mtype, headers=headers)
 
 
 @app.post("/inspect")
-async def inspect_surface(
+def inspect_surface(
     file: UploadFile | None = File(default=None),
     sample_id: str | None = Form(default=None),
     sample_query: str | None = Query(default=None, alias="sample_id"),
@@ -76,7 +78,7 @@ async def inspect_surface(
 ):
     sid = sample_id or sample_query
     if file is not None:
-        raw = await file.read()
+        raw = file.file.read(MAX_UPLOAD_BYTES + 1)
         if not raw:
             raise HTTPException(status_code=400, detail="Uploaded file is empty")
         if len(raw) > MAX_UPLOAD_BYTES:
