@@ -125,7 +125,7 @@ def build_multidomain_splits(raw_dirs: dict[str, Path] | None = None, seed: int 
                 )
             )
 
-    # 2. Magnetic-Tile Defects (5 real flaw classes vs MT_Free, stratified 70/15/15 per class)
+    # 2. Magnetic-Tile Defects (5 defect classes vs MT_Free, leak-free grouped by 224 physical tile bursts)
     mt_root = next(p for p in raw_dirs["mag_tile"].iterdir() if p.is_dir())
     mt_classes = {
         "MT_Crack": ("Crack", 1),
@@ -135,12 +135,51 @@ def build_multidomain_splits(raw_dirs: dict[str, Path] | None = None, seed: int 
         "MT_Uneven": ("Uneven", 1),
         "MT_Free": ("Clean Tile", 0),
     }
+    mt_items: list[tuple[int, int, str, str, int, Path, str]] = []
     for cls_dir_name, (subtype, lbl) in mt_classes.items():
         imgs_dir = mt_root / cls_dir_name / "Imgs"
-        jpgs = sorted(imgs_dir.glob("*.jpg"))
-        tr, va, te = _stratified_70_15_15(jpgs, rng)
-        for sp, group in [("train", tr), ("val", va), ("test", te)]:
-            for img_path in group:
+        jpgs = sorted(
+            imgs_dir.glob("*.jpg"),
+            key=lambda p: (int(p.stem.split("_num_")[-1]), int(p.stem.split("_")[0].replace("exp", "")), p.stem),
+        )
+        gid, prev_n, prev_e = 0, None, None
+        for img_path in jpgs:
+            e = int(img_path.stem.split("_")[0].replace("exp", ""))
+            n = int(img_path.stem.split("_num_")[-1])
+            if prev_n is not None and (e <= prev_e or (n - prev_n) > 450):
+                gid += 1
+            mt_items.append((n, e, cls_dir_name, subtype, lbl, img_path, f"{cls_dir_name}_{gid}"))
+            prev_n, prev_e = n, e
+
+    # Merge any cross-class exposures of the same physical specimen (|num diff| <= 120) via Union-Find
+    parent = {it[6]: it[6] for it in mt_items}
+
+    def _find(gid_key: str) -> str:
+        while parent[gid_key] != gid_key:
+            parent[gid_key] = parent[parent[gid_key]]
+            gid_key = parent[gid_key]
+        return gid_key
+
+    sorted_num = sorted(mt_items, key=lambda x: (x[0], x[1]))
+    for idx in range(1, len(sorted_num)):
+        n0, _, c0, _, _, _, g0 = sorted_num[idx - 1]
+        n1, _, c1, _, _, _, g1 = sorted_num[idx]
+        if c0 != c1 and (n1 - n0) <= 120:
+            ra, rb = _find(g0), _find(g1)
+            if ra != rb:
+                parent[rb] = ra
+
+    mt_groups: dict[str, list[tuple[int, int, str, str, int, Path, str]]] = {}
+    for it in mt_items:
+        mt_groups.setdefault(_find(it[6]), []).append(it)
+
+    def_groups = [g for g in sorted(mt_groups) if any(x[4] == 1 for x in mt_groups[g])]
+    free_groups = [g for g in sorted(mt_groups) if all(x[4] == 0 for x in mt_groups[g])]
+    tr_d, va_d, te_d = _stratified_70_15_15(def_groups, rng)
+    tr_f, va_f, te_f = _stratified_70_15_15(free_groups, rng)
+    for sp, grp_keys in [("train", tr_d + tr_f), ("val", va_d + va_f), ("test", te_d + te_f)]:
+        for gkey in grp_keys:
+            for _, _, cls_dir_name, subtype, lbl, img_path, _ in mt_groups[gkey]:
                 mask_p = img_path.with_suffix(".png")
                 _, area, bbox = extract_mask_stats(mask_p) if lbl == 1 and mask_p.exists() else (0, 0, None)
                 splits[sp].append(
@@ -148,7 +187,7 @@ def build_multidomain_splits(raw_dirs: dict[str, Path] | None = None, seed: int 
                         sample_id=f"mt_{cls_dir_name.replace('MT_', '').lower()}_{img_path.stem[:14]}",
                         domain="MagneticTile",
                         subtype=subtype,
-                        part_id=img_path.stem[:12],
+                        part_id=gkey,
                         split=sp,
                         image_path=img_path,
                         mask_path=mask_p if (lbl == 1 and mask_p.exists()) else None,

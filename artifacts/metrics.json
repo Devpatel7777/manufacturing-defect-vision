@@ -1,6 +1,6 @@
 {
   "dataset": "Multi-Domain Industrial Metal Inspection (KolektorSDD + Magnetic-Tile + Metal Casting)",
-  "split_policy": "Leak-Free Grouped/Official Splits (Kolektor Part-ID + MagTile Stratified + Casting Official Test)",
+  "split_policy": "Leak-Free Grouped/Official Splits (Kolektor Part-ID + MagTile 224-Tile Burst Group + Casting Official Test)",
   "image_input_shape": [
     320,
     320
@@ -9,15 +9,15 @@
     "total": 3043,
     "total_defects": 1225,
     "train": 1934,
-    "train_defects": 754,
-    "val": 448,
-    "val_defects": 170,
-    "test": 661,
-    "test_defects": 301,
+    "train_defects": 759,
+    "val": 457,
+    "val_defects": 163,
+    "test": 652,
+    "test_defects": 303,
     "breakdown": {
       "train": {
         "total": 1934,
-        "defects": 754,
+        "defects": 759,
         "by_domain": {
           "KolektorSDD": 239,
           "MagneticTile": 939,
@@ -25,156 +25,155 @@
         }
       },
       "val": {
-        "total": 448,
-        "defects": 170,
+        "total": 457,
+        "defects": 163,
         "by_domain": {
           "KolektorSDD": 80,
-          "MagneticTile": 202,
+          "MagneticTile": 211,
           "MetalCasting": 166
         }
       },
       "test": {
-        "total": 661,
-        "defects": 301,
+        "total": 652,
+        "defects": 303,
         "by_domain": {
           "KolektorSDD": 80,
-          "MagneticTile": 203,
+          "MagneticTile": 194,
           "MetalCasting": 378
         }
       }
     }
   },
   "selected_model": "ResNet18",
-  "selected_threshold": 0.43,
-  "reinspect_threshold": 0.29,
+  "selected_threshold": 0.53,
+  "reinspect_threshold": 0.39,
   "runtime_benchmark": {
     "onnx_model_mb": 42.63,
-    "parity_checked_images": 178,
-    "max_prob_parity_diff": 8e-06,
+    "parity_checked_images": 181,
+    "max_prob_parity_diff": 7e-06,
     "mean_prob_parity_diff": 1e-06,
-    "pytorch_median_ms": 54.24,
-    "onnx_median_ms": 25.27,
-    "onnx_speedup_x": 2.15,
+    "pytorch_median_ms": 53.12,
+    "onnx_median_ms": 22.66,
+    "onnx_speedup_x": 2.34,
     "gradcam_eval": {
-      "masked_test_cases": 70,
-      "exact_pointing_game_pct": 32.9,
-      "tolerance_16px_pointing_game_pct": 87.1,
-      "mean_region_iou": 0.3283
+      "masked_test_cases": 72,
+      "exact_pointing_game_pct": 45.8,
+      "tolerance_16px_pointing_game_pct": 80.6,
+      "mean_region_iou": 0.3127
     }
   },
   "ood_benchmark": {
     "reference_count": 660,
-    "val_min_similarity": 0.8843,
-    "val_p5_similarity": 0.9369,
+    "val_min_similarity": 0.8977,
+    "val_p5_similarity": 0.9252,
     "val_max_saturation": 0.0,
-    "calibrated_sim_threshold": 0.864,
+    "calibrated_sim_threshold": 0.878,
     "calibrated_sat_threshold": 38.0,
-    "ood_index_kb": 1173.2,
-    "calibrated_white_threshold": 0.45
+    "ood_index_kb": 1175.9
   },
   "results": [
     {
       "model": "ResNet18",
-      "val_pr_auc": 0.969,
-      "val_roc_auc": 0.9771,
-      "val_loss": 0.2259,
+      "val_pr_auc": 0.9794,
+      "val_roc_auc": 0.9857,
+      "val_loss": 0.1764,
       "best_epoch": 5,
-      "tuned_threshold": 0.43,
-      "train_seconds": 627.1,
+      "tuned_threshold": 0.53,
+      "train_seconds": 617.0,
       "params": 11177537,
-      "roc_auc": 0.9896,
-      "pr_auc": 0.9893,
-      "threshold": 0.43,
-      "precision": 0.8875,
-      "recall": 0.9701,
-      "f1": 0.927,
-      "f2": 0.9524,
-      "false_negative_rate": 0.0299,
+      "roc_auc": 0.9902,
+      "pr_auc": 0.9912,
+      "threshold": 0.53,
+      "precision": 0.9727,
+      "recall": 0.9406,
+      "f1": 0.9564,
+      "f2": 0.9468,
+      "false_negative_rate": 0.0594,
       "confusion_matrix": {
-        "tn": 323,
-        "fp": 37,
-        "fn": 9,
-        "tp": 292
+        "tn": 341,
+        "fp": 8,
+        "fn": 18,
+        "tp": 285
       },
       "domain_breakdown": {
         "KolektorSDD": {
           "roc_auc": 1.0,
           "pr_auc": 1.0,
-          "threshold": 0.43,
-          "precision": 0.9091,
+          "threshold": 0.53,
+          "precision": 1.0,
           "recall": 1.0,
-          "f1": 0.9524,
-          "f2": 0.9804,
+          "f1": 1.0,
+          "f2": 1.0,
           "false_negative_rate": 0.0,
           "confusion_matrix": {
-            "tn": 69,
-            "fp": 1,
+            "tn": 70,
+            "fp": 0,
             "fn": 0,
             "tp": 10
           }
         },
         "MagneticTile": {
-          "roc_auc": 0.9431,
-          "pr_auc": 0.8942,
-          "threshold": 0.43,
-          "precision": 0.6322,
-          "recall": 0.9167,
-          "f1": 0.7483,
-          "f2": 0.841,
-          "false_negative_rate": 0.0833,
+          "roc_auc": 0.9249,
+          "pr_auc": 0.9083,
+          "threshold": 0.53,
+          "precision": 0.8704,
+          "recall": 0.7581,
+          "f1": 0.8103,
+          "f2": 0.7781,
+          "false_negative_rate": 0.2419,
           "confusion_matrix": {
-            "tn": 111,
-            "fp": 32,
-            "fn": 5,
-            "tp": 55
+            "tn": 125,
+            "fp": 7,
+            "fn": 15,
+            "tp": 47
           }
         },
         "MetalCasting": {
-          "roc_auc": 0.9974,
-          "pr_auc": 0.9983,
-          "threshold": 0.43,
-          "precision": 0.9827,
-          "recall": 0.9827,
-          "f1": 0.9827,
-          "f2": 0.9827,
-          "false_negative_rate": 0.0173,
+          "roc_auc": 0.9986,
+          "pr_auc": 0.9992,
+          "threshold": 0.53,
+          "precision": 0.9956,
+          "recall": 0.987,
+          "f1": 0.9913,
+          "f2": 0.9887,
+          "false_negative_rate": 0.013,
           "confusion_matrix": {
-            "tn": 143,
-            "fp": 4,
-            "fn": 4,
-            "tp": 227
+            "tn": 146,
+            "fp": 1,
+            "fn": 3,
+            "tp": 228
           }
         }
       }
     },
     {
       "model": "MobileNetV3-Small",
-      "val_pr_auc": 0.8665,
-      "val_roc_auc": 0.8734,
-      "val_loss": 0.4938,
-      "best_epoch": 5,
-      "tuned_threshold": 0.25,
-      "train_seconds": 269.6,
+      "val_pr_auc": 0.8982,
+      "val_roc_auc": 0.911,
+      "val_loss": 0.4855,
+      "best_epoch": 2,
+      "tuned_threshold": 0.54,
+      "train_seconds": 262.4,
       "params": 928161,
-      "roc_auc": 0.932,
-      "pr_auc": 0.9431,
-      "threshold": 0.25,
-      "precision": 0.6992,
-      "recall": 0.9037,
-      "f1": 0.7884,
-      "f2": 0.8537,
-      "false_negative_rate": 0.0963,
+      "roc_auc": 0.9368,
+      "pr_auc": 0.9418,
+      "threshold": 0.54,
+      "precision": 0.7994,
+      "recall": 0.8812,
+      "f1": 0.8383,
+      "f2": 0.8635,
+      "false_negative_rate": 0.1188,
       "confusion_matrix": {
-        "tn": 243,
-        "fp": 117,
-        "fn": 29,
-        "tp": 272
+        "tn": 282,
+        "fp": 67,
+        "fn": 36,
+        "tp": 267
       },
       "domain_breakdown": {
         "KolektorSDD": {
-          "roc_auc": 0.9571,
-          "pr_auc": 0.925,
-          "threshold": 0.25,
+          "roc_auc": 0.9514,
+          "pr_auc": 0.9227,
+          "threshold": 0.54,
           "precision": 0.75,
           "recall": 0.9,
           "f1": 0.8182,
@@ -188,109 +187,109 @@
           }
         },
         "MagneticTile": {
-          "roc_auc": 0.8516,
-          "pr_auc": 0.7682,
-          "threshold": 0.25,
-          "precision": 0.3372,
-          "recall": 0.9667,
-          "f1": 0.5,
-          "f2": 0.7039,
-          "false_negative_rate": 0.0333,
+          "roc_auc": 0.7981,
+          "pr_auc": 0.7565,
+          "threshold": 0.54,
+          "precision": 0.4561,
+          "recall": 0.8387,
+          "f1": 0.5909,
+          "f2": 0.7182,
+          "false_negative_rate": 0.1613,
           "confusion_matrix": {
-            "tn": 29,
-            "fp": 114,
-            "fn": 2,
-            "tp": 58
+            "tn": 70,
+            "fp": 62,
+            "fn": 10,
+            "tp": 52
           }
         },
         "MetalCasting": {
-          "roc_auc": 0.9902,
-          "pr_auc": 0.9953,
-          "threshold": 0.25,
-          "precision": 1.0,
-          "recall": 0.8874,
-          "f1": 0.9404,
-          "f2": 0.9079,
-          "false_negative_rate": 0.1126,
+          "roc_auc": 0.9883,
+          "pr_auc": 0.9931,
+          "threshold": 0.54,
+          "precision": 0.9904,
+          "recall": 0.8918,
+          "f1": 0.9385,
+          "f2": 0.9099,
+          "false_negative_rate": 0.1082,
           "confusion_matrix": {
-            "tn": 147,
-            "fp": 0,
-            "fn": 26,
-            "tp": 205
+            "tn": 145,
+            "fp": 2,
+            "fn": 25,
+            "tp": 206
           }
         }
       }
     },
     {
       "model": "ScratchCNN",
-      "val_pr_auc": 0.6803,
-      "val_roc_auc": 0.7056,
-      "val_loss": 0.7311,
-      "best_epoch": 4,
-      "tuned_threshold": 0.25,
-      "train_seconds": 438.0,
+      "val_pr_auc": 0.7361,
+      "val_roc_auc": 0.7399,
+      "val_loss": 0.7299,
+      "best_epoch": 3,
+      "tuned_threshold": 0.62,
+      "train_seconds": 432.9,
       "params": 219841,
-      "roc_auc": 0.7692,
-      "pr_auc": 0.8038,
-      "threshold": 0.25,
-      "precision": 0.4646,
-      "recall": 0.9801,
-      "f1": 0.6303,
-      "f2": 0.8021,
-      "false_negative_rate": 0.0199,
+      "roc_auc": 0.7851,
+      "pr_auc": 0.809,
+      "threshold": 0.62,
+      "precision": 0.7276,
+      "recall": 0.6964,
+      "f1": 0.7116,
+      "f2": 0.7024,
+      "false_negative_rate": 0.3036,
       "confusion_matrix": {
-        "tn": 20,
-        "fp": 340,
-        "fn": 6,
-        "tp": 295
+        "tn": 270,
+        "fp": 79,
+        "fn": 92,
+        "tp": 211
       },
       "domain_breakdown": {
         "KolektorSDD": {
-          "roc_auc": 0.55,
-          "pr_auc": 0.2439,
-          "threshold": 0.25,
-          "precision": 0.125,
-          "recall": 1.0,
-          "f1": 0.2222,
-          "f2": 0.4167,
-          "false_negative_rate": 0.0,
+          "roc_auc": 0.8129,
+          "pr_auc": 0.7698,
+          "threshold": 0.62,
+          "precision": 0.3478,
+          "recall": 0.8,
+          "f1": 0.4848,
+          "f2": 0.6349,
+          "false_negative_rate": 0.2,
           "confusion_matrix": {
-            "tn": 0,
-            "fp": 70,
-            "fn": 0,
-            "tp": 10
+            "tn": 55,
+            "fp": 15,
+            "fn": 2,
+            "tp": 8
           }
         },
         "MagneticTile": {
-          "roc_auc": 0.6403,
-          "pr_auc": 0.4448,
-          "threshold": 0.25,
-          "precision": 0.2956,
-          "recall": 1.0,
-          "f1": 0.4563,
-          "f2": 0.6772,
-          "false_negative_rate": 0.0,
+          "roc_auc": 0.6349,
+          "pr_auc": 0.3929,
+          "threshold": 0.62,
+          "precision": 0.4444,
+          "recall": 0.3226,
+          "f1": 0.3738,
+          "f2": 0.3413,
+          "false_negative_rate": 0.6774,
           "confusion_matrix": {
-            "tn": 0,
-            "fp": 143,
-            "fn": 0,
-            "tp": 60
+            "tn": 107,
+            "fp": 25,
+            "fn": 42,
+            "tp": 20
           }
         },
         "MetalCasting": {
-          "roc_auc": 0.8199,
-          "pr_auc": 0.8935,
-          "threshold": 0.25,
-          "precision": 0.6392,
-          "recall": 0.974,
-          "f1": 0.7719,
-          "f2": 0.8817,
-          "false_negative_rate": 0.026,
+          "roc_auc": 0.8521,
+          "pr_auc": 0.9061,
+          "threshold": 0.62,
+          "precision": 0.8243,
+          "recall": 0.7922,
+          "f1": 0.8079,
+          "f2": 0.7984,
+          "false_negative_rate": 0.2078,
           "confusion_matrix": {
-            "tn": 20,
-            "fp": 127,
-            "fn": 6,
-            "tp": 225
+            "tn": 108,
+            "fp": 39,
+            "fn": 48,
+            "tp": 183
           }
         }
       }

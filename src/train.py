@@ -375,7 +375,7 @@ def main():
     }
     report = {
         "dataset": "Multi-Domain Industrial Metal Inspection (KolektorSDD + Magnetic-Tile + Metal Casting)",
-        "split_policy": "Leak-Free Grouped/Official Splits (Kolektor Part-ID + MagTile Stratified + Casting Official Test)",
+        "split_policy": "Leak-Free Grouped/Official Splits (Kolektor Part-ID + MagTile 224-Tile Burst Group + Casting Official Test)",
         "image_input_shape": [IMG_SIZE, IMG_SIZE],
         "counts": {
             "total": sum(len(v) for v in splits.values()),
